@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>네온 똥피하기</title>
+
+<style>
+html, body {
+  margin: 0;
+  padding: 0;
+  background: #050510;
+  overflow: hidden;
+  touch-action: none;
+  font-family: Arial, sans-serif;
+}
+
+canvas {
+  display: block;
+  background: radial-gradient(circle at top, #0a0a2a, #000);
+}
+
+/* 점수 UI */
+.ui {
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #0ff;
+  font-size: 18px;
+  text-shadow: 0 0 10px #0ff, 0 0 20px #0ff;
+  pointer-events: none;
+}
+
+/* 게임오버 */
+.gameover {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.75);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  color: #f0f;
+  text-align: center;
+  text-shadow: 0 0 15px #f0f;
+  z-index: 10;
+}
+
+.btn {
+  margin-top: 20px;
+  padding: 12px 26px;
+  font-size: 18px;
+  background: #0ff;
+  border: none;
+  border-radius: 10px;
+  box-shadow: 0 0 15px #0ff;
+}
+
+/* 후원 보드 */
+.donation {
+  position: fixed;
+  bottom: 15px;
+  right: 15px;
+  background: rgba(0,0,0,0.65);
+  border: 2px solid #0ff;
+  border-radius: 14px;
+  padding: 12px 16px;
+  color: #0ff;
+  font-size: 14px;
+  text-align: center;
+  box-shadow: 0 0 18px #0ff;
+  text-shadow: 0 0 8px #0ff;
+  z-index: 5;
+}
+
+.donation h3 {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+
+.copy {
+  cursor: pointer;
+  padding: 6px;
+  border-radius: 6px;
+}
+
+.copy:active {
+  background: rgba(0,255,255,0.2);
+}
+
+.toast {
+  position: fixed;
+  bottom: 90px;
+  right: 15px;
+  background: #0ff;
+  color: #000;
+  padding: 8px 14px;
+  border-radius: 8px;
+  box-shadow: 0 0 12px #0ff;
+  display: none;
+  font-size: 14px;
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="game"></canvas>
+<div class="ui">점수: <span id="score">0</span></div>
+
+<div class="gameover" id="gameover">
+  <h1>게임 오버</h1>
+  <p>점수: <span id="finalScore"></span></p>
+  <button class="btn" onclick="restart()">다시 시작</button>
+</div>
+
+<!-- 후원 보드 -->
+<div class="donation">
+  <h3>💖 후원하기</h3>
+  <div class="copy" onclick="copyAccount()">
+    KB국민<br>
+    <strong>604490-74-445627</strong><br>
+    예금주: 임종혁
+    <br><small>(눌러서 복사)</small>
+  </div>
+</div>
+
+<div class="toast" id="toast">계좌번호 복사됨!</div>
+
+<script>
+/* 캔버스 */
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+window.addEventListener("resize", resize);
+resize();
+
+/* 게임 변수 */
+let player, poops, score, gameOver;
+
+function init() {
+  player = { x: canvas.width / 2, y: canvas.height - 100, r: 20 };
+  poops = [];
+  score = 0;
+  gameOver = false;
+  document.getElementById("score").textContent = score;
+  document.getElementById("gameover").style.display = "none";
+}
+
+function spawnPoop() {
+  poops.push({
+    x: Math.random() * canvas.width,
+    y: -30,
+    r: 15,
+    speed: 3 + Math.random() * 4
+  });
+}
+
+setInterval(() => {
+  if (!gameOver) spawnPoop();
+}, 500);
+
+/* 그리기 */
+function drawPlayer() {
+  ctx.beginPath();
+  ctx.arc(player.x, player.y, player.r, 0, Math.PI * 2);
+  ctx.fillStyle = "#0ff";
+  ctx.shadowColor = "#0ff";
+  ctx.shadowBlur = 20;
+  ctx.fill();
+  ctx.shadowBlur = 0;
+}
+
+function drawPoop(p) {
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+  ctx.fillStyle = "#f0f";
+  ctx.shadowColor = "#f0f";
+  ctx.shadowBlur = 15;
+  ctx.fill();
+  ctx.shadowBlur = 0;
+}
+
+function update() {
+  if (gameOver) return;
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  drawPlayer();
+
+  for (let i = poops.length - 1; i >= 0; i--) {
+    const p = poops[i];
+    p.y += p.speed;
+    drawPoop(p);
+
+    const dx = p.x - player.x;
+    const dy = p.y - player.y;
+    if (Math.hypot(dx, dy) < p.r + player.r) {
+      endGame();
+      return;
+    }
+
+    if (p.y > canvas.height + 50) {
+      poops.splice(i, 1);
+      score++;
+      document.getElementById("score").textContent = score;
+    }
+  }
+
+  requestAnimationFrame(update);
+}
+
+function endGame() {
+  gameOver = true;
+  document.getElementById("finalScore").textContent = score;
+  document.getElementById("gameover").style.display = "flex";
+}
+
+function restart() {
+  init();
+  update();
+}
+
+/* 조작 */
+function movePlayer(x) {
+  player.x = Math.max(player.r, Math.min(canvas.width - player.r, x));
+}
+
+canvas.addEventListener("touchmove", e => movePlayer(e.touches[0].clientX));
+canvas.addEventListener("mousemove", e => movePlayer(e.clientX));
+
+document.addEventListener("keydown", e => {
+  if (e.key === "ArrowLeft") movePlayer(player.x - 30);
+  if (e.key === "ArrowRight") movePlayer(player.x + 30);
+});
+
+/* 복사 기능 */
+function copyAccount() {
+  const text = "KB국민 604490-74-445627 예금주 임종혁";
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(text);
+  } else {
+    const t = document.createElement("textarea");
+    t.value = text;
+    document.body.appendChild(t);
+    t.select();
+    document.execCommand("copy");
+    document.body.removeChild(t);
+  }
+  showToast();
+}
+
+function showToast() {
+  const toast = document.getElementById("toast");
+  toast.style.display = "block";
+  setTimeout(() => toast.style.display = "none", 1500);
+}
+
+/* 시작 */
+init();
+update();
+</script>
+
+</body>
+  </html>
